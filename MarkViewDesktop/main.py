@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QTextEdit,
                                QMessageBox, QMenu, QFileDialog, QInputDialog,
                                QVBoxLayout, QWidget)
 import markdown # necessario para as tabelas
-from ui_docV import Ui_MainWindow
+from ui.ui_docV import Ui_MainWindow
 
 class MarkdownEditor(QMainWindow):
 
@@ -40,7 +40,6 @@ class MarkdownEditor(QMainWindow):
         """Função chamada quando os componentes visuais ja foram carregados,
             apos a chamada de show()       
         """
-        # Agora a janela está completamente carregada e podemos verificar o splitter
         #self.checkIfAnyItemHidden()
     
     def initUI(self):
