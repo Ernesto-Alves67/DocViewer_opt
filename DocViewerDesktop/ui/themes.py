@@ -12,6 +12,7 @@ THEME_CHOICES = (
     ("high_contrast", "High contrast", "The original theme, with dark surfaces and blue accents."),
     ("neutral_light", "Neutral light", "Light surfaces and soft gray borders."),
     ("neutral_dark", "Neutral dark", "Balanced dark grays for a discreet workspace."),
+    ("legacy", "Legacy", "Classic gray controls, a light editor and a dark preview."),
 )
 
 PALETTES = {
@@ -24,7 +25,36 @@ PALETTES = {
     "neutral_dark": dict(background="#25282d", surface="#2e3238", text="#e7e9ec",
                          muted="#b3bac4", border="#555e69", accent="#a2afbf",
                          selection="#485563", selected_text="#ffffff", hover="#3b424b"),
+    "legacy": dict(background="#757575", surface="#dcdcdc", text="#000000",
+                   muted="#20262d", border="#252b32", accent="#735181",
+                   selection="#c6b0d1", selected_text="#000000", hover="#919191"),
 }
+
+LEGACY_PREVIEW = dict(surface="#161b22", text="#e6edf3", background="#30363d",
+                      border="#c6cbd1", muted="#aeb7c2", link="#79c0ff", visited="#d2a8ff")
+
+LEGACY_STYLE = """
+QFrame#header_frame { background-color: #dfe2e5; }
+QFrame#header_frame QPushButton { background-color: #dfe2e5; color: #000000; }
+QFrame#header_frame QPushButton:hover { background-color: #c7cbd0; }
+QFrame#header_frame QPushButton#settingsButton:checked { background-color: #c6b0d1; }
+QFrame#header_frame QPushButton#close_btn:hover { background-color: #c94b55; }
+QFrame#buttons_frame { background-color: #757575; }
+QPushButton#mark-btn { background-color: #757575; border: 2px solid #252b32; border-radius: 3px; }
+QPushButton#mark-btn:hover { background-color: #919191; border: 2px solid #252b32; }
+QComboBox, QSpinBox, QDoubleSpinBox, QDateTimeEdit { background-color: #8b8b8b; color: #000000; }
+QTextEdit { background-color: #dcdcdc; color: #000000; border-radius: 10px; }
+QTextBrowser { background-color: #161b22; color: #e6edf3; border-radius: 0; }
+QWidget#settingsPage { background-color: #dcdcdc; }
+QSplitter::handle {
+    background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1,
+        stop: 0 #dfe2e5, stop: 0.25 #c7a6d5, stop: 0.5 #3c3344,
+        stop: 0.75 #c7a6d5, stop: 1 #dfe2e5);
+    border: 1px solid #252b32;
+    border-radius: 0;
+}
+QSplitter::handle:hover { background: #c7a6d5; }
+"""
 
 SETTINGS_STYLE = """
 QLabel#settingsTitle { font-size: 22px; font-weight: bold; border: none; }
@@ -64,8 +94,8 @@ class ThemeManager:
         if self.theme_id == "high_contrast":
             return ""
         c = PALETTES[self.theme_id]
-        suffix = "-dark" if self.theme_id == "neutral_light" else ""
-        return f"""
+        suffix = "-dark" if self.theme_id in ("neutral_light", "legacy") else ""
+        stylesheet = f"""
 QWidget {{ background-color: {c['background']}; color: {c['text']}; }}
 QFrame {{ border: none; }}
 QLabel, QToolTip {{ color: {c['text']}; }}
@@ -133,6 +163,9 @@ QAbstractItemView::indicator:checked, QAbstractItemView::indicator:indeterminate
     background: {c['accent']}; border-color: {c['accent']};
 }}
 """
+        if self.theme_id == "legacy":
+            stylesheet += LEGACY_STYLE
+        return stylesheet
 
     def _style_widget(self, widget, original=None):
         if original is None:
@@ -164,7 +197,7 @@ QAbstractItemView::indicator:checked, QAbstractItemView::indicator:indeterminate
     def preview_html(self, html):
         if self.theme_id == "high_contrast":
             return html
-        c = PALETTES[self.theme_id]
+        c = LEGACY_PREVIEW if self.theme_id == "legacy" else PALETTES[self.theme_id]
         head, opening, remainder = html.partition("<style>")
         css, closing, body = remainder.partition("</style>")
         if not opening or not closing:
@@ -187,4 +220,10 @@ QAbstractItemView::indicator:checked, QAbstractItemView::indicator:indeterminate
                 ("#f8f8f2", c["text"]), ("#e6db74", "#6e6331"),
             ):
                 css = css.replace(original, replacement)
+        if self.theme_id == "legacy":
+            # O parser do QTextBrowser deve receber as regras de link primeiro.
+            css = f"""
+a {{ color: {c['link']}; text-decoration: underline; }}
+a:visited {{ color: {c['visited']}; text-decoration: underline; }}
+""" + css
         return head + opening + css + closing + body

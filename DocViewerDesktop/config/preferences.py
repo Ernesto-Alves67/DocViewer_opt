@@ -1,7 +1,7 @@
 from PySide6.QtCore import QSettings
 
 
-THEME_IDS = ("high_contrast", "neutral_light", "neutral_dark")
+THEME_IDS = ("high_contrast", "neutral_light", "neutral_dark", "legacy")
 LANGUAGE_IDS = ("pt_BR", "en")
 
 

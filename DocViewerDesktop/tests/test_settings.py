@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QTabBar
 from config.preferences import Preferences
 from config.translations import LanguageManager, tr
 from editor.editor_core import MarkdownEditor
-from ui.themes import PALETTES
+from ui.themes import LEGACY_PREVIEW, PALETTES
 
 
 class PreferencesTests(unittest.TestCase):
@@ -38,6 +38,10 @@ class PreferencesTests(unittest.TestCase):
         self.assertTrue(self.preferences().save("neutral_light", "en"))
         restored = self.preferences()
         self.assertEqual((restored.theme, restored.language), ("neutral_light", "en"))
+
+    def test_legacy_theme_is_saved_and_restored(self):
+        self.assertTrue(self.preferences().save("legacy", "pt_BR"))
+        self.assertEqual(self.preferences().theme, "legacy")
 
     def test_invalid_stored_values_fall_back_to_supported_defaults(self):
         storage = QSettings(self.filename, QSettings.Format.IniFormat)
@@ -121,7 +125,7 @@ class SettingsIntegrationTests(unittest.TestCase):
         self.editor.moveCursor(self.editor.textCursor().MoveOperation.Start)
         before = self.document_state()
         combo = self.window.ui.settings_page.theme_combo
-        for theme_id in ("neutral_light", "neutral_dark", "high_contrast"):
+        for theme_id in ("neutral_light", "neutral_dark", "legacy", "high_contrast"):
             with self.subTest(theme=theme_id):
                 combo.setCurrentIndex(combo.findData(theme_id))
                 self.app.processEvents()
@@ -130,8 +134,47 @@ class SettingsIntegrationTests(unittest.TestCase):
                 self.assertIn("Conteúdo #161b22 preservado.", self.window.ui.previewArea2.toPlainText())
                 preview = self.window.ui.previewArea2.viewport().grab().toImage()
                 color = preview.pixelColor(preview.width() - 20, preview.height() - 20).name()
-                expected = "#161b22" if theme_id == "high_contrast" else PALETTES[theme_id]["surface"]
+                expected = "#161b22" if theme_id in ("high_contrast", "legacy") else PALETTES[theme_id]["surface"]
                 self.assertEqual(color, expected)
+
+    def test_legacy_has_light_editor_dark_preview_and_readable_underlined_links(self):
+        self.editor.insertPlainText("[nome_link](https://example.com)\n\n## O amanhã depois do agora\n\n- [x] que o amanhã")
+        before = self.document_state()
+        combo = self.window.ui.settings_page.theme_combo
+        index = combo.findData("legacy")
+        self.assertGreaterEqual(index, 0)
+        self.assertEqual(combo.itemText(index), "Legacy")
+        combo.setCurrentIndex(index)
+        self.app.processEvents()
+        self.assertEqual(self.document_state(), before)
+        image = self.editor.viewport().grab().toImage()
+        self.assertEqual(image.pixelColor(image.width() - 20, image.height() - 20).name(), "#dcdcdc")
+        preview = self.window.ui.previewArea2
+        image = preview.viewport().grab().toImage()
+        background = image.pixelColor(image.width() - 20, image.height() - 20)
+        self.assertEqual(background.name(), "#161b22")
+        link = preview.document().find("nome_link").charFormat()
+        self.assertTrue(link.isAnchor())
+        self.assertTrue(link.fontUnderline())
+        self.assertEqual(link.foreground().color().name(), LEGACY_PREVIEW["link"])
+
+        def luminance(color):
+            channels = (color.redF(), color.greenF(), color.blueF())
+            linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+                      for value in channels]
+            return sum(value * weight for value, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+        contrast = (luminance(link.foreground().color()) + 0.05) / (luminance(background) + 0.05)
+        self.assertGreaterEqual(contrast, 7)
+        self.window.show_settings()
+        self.app.processEvents()
+        page = self.window.ui.settings_page.grab().toImage()
+        self.assertEqual(page.pixelColor(page.width() - 20, page.height() - 20).name(), "#dcdcdc")
+        self.window.set_language("en")
+        self.assertEqual(combo.itemText(combo.findData("legacy")), "Legacy")
+        restarted = self.new_window()
+        self.assertEqual(restarted.theme_manager.theme_id, "legacy")
+        self.assertEqual(restarted.ui.settings_page.theme_combo.currentData(), "legacy")
 
     def test_language_changes_update_labels_menus_tooltips_and_new_tabs(self):
         self.editor.insertPlainText("Texto em português que não deve ser traduzido.")
