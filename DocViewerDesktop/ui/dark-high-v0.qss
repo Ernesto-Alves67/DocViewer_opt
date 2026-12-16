@@ -196,12 +196,12 @@ QLineEdit::disabled, QSpinBox::disabled, QDoubleSpinBox::disabled, QDateTimeEdit
 
 
 /* Specifics for SpinBox Buttons */
-/*QSpinBox::up-button, QSpinBox::down-button,*/
+QSpinBox::up-button, QSpinBox::down-button,
 QDoubleSpinBox::up-button, QDoubleSpinBox::down-button,
 QDateTimeEdit::up-button, QDateTimeEdit::down-button
 {
     background-color: #444444;
-	width: 5px;
+	width: 16px;
 }
 
 QDoubleSpinBox::up-button:hover, QDoubleSpinBox::down-button:hover,
@@ -224,6 +224,33 @@ QTextEdit:focus
     border: 1px solid #3399FF;
 }
 
+QComboBox::drop-down
+{
+    width: 18px;
+    border: none;
+}
+
+QComboBox::down-arrow
+{
+    image: url("docviewericons:down-arrow.svg");
+    width: 9px;
+    height: 7px;
+}
+
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow, QDateTimeEdit::up-arrow
+{
+    image: url("docviewericons:up-arrow.svg");
+    width: 7px;
+    height: 7px;
+}
+
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QDateTimeEdit::down-arrow
+{
+    image: url("docviewericons:down-arrow.svg");
+    width: 7px;
+    height: 7px;
+}
+
 /*-----QGroupBox - Grouping of widgets-----*/
 QGroupBox
 {
@@ -244,7 +271,7 @@ QGroupBox::title
 }
 
 /*-----QCheckBox & QRadioButton-----*/
-QCheckBox::indicator, QRadioButton::indicator
+QCheckBox::indicator, QRadioButton::indicator, QAbstractItemView::indicator
 {
     background-color: #1C1C1C;
     border: 1px solid #888888; /* Bright border for visibility */
@@ -252,17 +279,24 @@ QCheckBox::indicator, QRadioButton::indicator
     height: 14px;
 }
 
-QCheckBox::indicator { border-radius: 2px; }
+QCheckBox::indicator, QAbstractItemView::indicator { border-radius: 2px; }
 QRadioButton::indicator { border-radius: 8px; }
 
-QCheckBox::indicator:hover, QRadioButton::indicator:hover
+QCheckBox::indicator:hover, QRadioButton::indicator:hover, QAbstractItemView::indicator:hover
 {
     border: 1px solid #3399FF;
 }
 
-QCheckBox::indicator:checked, QRadioButton::indicator:checked
+QCheckBox::indicator:checked, QAbstractItemView::indicator:checked
 {
-    image:url(://checkbox.png); /* For CheckBox */
+    image: url("docviewericons:checkmark.svg");
+    background-color: #3399FF;
+    border: 1px solid #007BFF;
+}
+
+QCheckBox::indicator:indeterminate, QAbstractItemView::indicator:indeterminate
+{
+    image: url("docviewericons:check-partial.svg");
     background-color: #3399FF;
     border: 1px solid #007BFF;
 }
@@ -323,8 +357,10 @@ QTabBar::tab
 	border-right: none;*/
 	border-top-left-radius: 4px;
 	border-top-right-radius: 4px;
-	padding: 7px 15px;
-	margin-right: 2px;
+	min-height: 24px;
+	padding: 6px 12px;
+	margin-top: 4px;
+	margin-right: 4px;
 }
 
 QTabBar::tab:hover
@@ -339,7 +375,21 @@ QTabBar::tab:selected
 	color: #FFFFFF;
 	border-color: #3399FF; /* Selected tab has accent border */
     border-bottom-color: #101010; /* Hide bottom border */
-	font-weight: bold;
+}
+
+QTabBar::close-button
+{
+    image: url("docviewericons:tab-close.svg");
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    margin: 0 6px 0 0;
+    border-radius: 3px;
+}
+
+QTabBar::close-button:hover
+{
+    background-color: #444444;
 }
 
 /*-----QSlider-----*/

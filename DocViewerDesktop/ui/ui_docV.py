@@ -3,7 +3,27 @@ from PySide6.QtGui import QIcon, QFont
 from PySide6.QtWidgets import QSplitter, QSpinBox, QComboBox, QTextBrowser
 from ui.ui_utils import *
 from ui.ui_styles import *
+from config.translations import tr
+from ui.settings_page import SettingsPage
 # from PySide6.QtWebEngineWidgets import QWebEngineView
+
+
+class EditorTabBar(QtWidgets.QTabBar):
+    def tabLayoutChange(self):
+        super().tabLayoutChange()
+        for index in range(self.count()):
+            close_button = self.tabButton(index, self.ButtonPosition.RightSide)
+            if close_button is not None:
+                # Desloca também a área clicável, sem reduzir o desenho do ícone.
+                close_button.move(self.tabRect(index).right() - close_button.width() - 8,
+                                  close_button.y())
+        self.retranslate()
+
+    def retranslate(self):
+        for index in range(self.count()):
+            close_button = self.tabButton(index, self.ButtonPosition.RightSide)
+            if close_button is not None:
+                close_button.setToolTip(tr("Close tab"))
 
 
 class Ui_MainWindow(object):
@@ -22,19 +42,21 @@ class Ui_MainWindow(object):
         self.centralVL = QtWidgets.QVBoxLayout(self.centralwidget)
         self.centralVL.setObjectName("centralVL")
         self.centralVL.setSpacing(0)
-        self.centralVL.setContentsMargins(0, 0, 0, 0)
+        self.centralVL.setContentsMargins(8, 0, 8, 8)
 
         # Frames for layouts
         # header_frame, buttons_frame
         self.header_frame = QtWidgets.QFrame(self.centralwidget)
         self.header_frame.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
+        self.header_frame.setObjectName("header_frame")
+        self.header_frame.setStyleSheet("QFrame#header_frame { border: none; }")
         # self.header_frame.setStyleSheet(self.style_button)
         # self.header_frame.setMinimumHeight(50)
         # self.header_frame.setObjectName("header_frame")
         self.buttons_frame = QtWidgets.QFrame(self.centralwidget)
         self.buttons_frame.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
-        self.buttons_frame.setStyleSheet("border-top:none; border-bottom:none;")
         self.buttons_frame.setObjectName("buttons_frame")
+        self.buttons_frame.setStyleSheet("QFrame#buttons_frame { border: none; border-bottom: 1px solid #30363d; }")
         # self.buttons_frame.setMaximumHeight(50)
         # Layouts for components
         # editButtonsHL, headerVL, headerLayout
@@ -42,7 +64,8 @@ class Ui_MainWindow(object):
         self.headerVL.setObjectName("headerVL")
         self.editButtonsHL = QtWidgets.QHBoxLayout(self.buttons_frame)
         self.editButtonsHL.setObjectName("editButtonsHL")
-        self.editButtonsHL.setSpacing(10)
+        self.editButtonsHL.setSpacing(8)
+        self.editButtonsHL.setContentsMargins(4, 8, 4, 10)
 
         self.headerVL.setContentsMargins(0, 0, 0, 0)
         #self.editButtonsHL.setContentsMargins(0, 0, 0, 0)
@@ -50,29 +73,26 @@ class Ui_MainWindow(object):
         # ===================== Header for headerVL
         self.headerLayout = QtWidgets.QHBoxLayout()
         self.headerLayout.setObjectName("headerLayout")
-        self.headerLayout.setSpacing(5)
-        self.headerLayout.setContentsMargins(0, 0, 0, 0)
+        self.headerLayout.setSpacing(6)
+        self.headerLayout.setContentsMargins(4, 8, 4, 8)
         # ICON label
         self.icon_label = QtWidgets.QLabel(self.header_frame)
         self.icon_label.setStyleSheet(style_button)
-        self.icon_label.setPixmap(QPixmap(resource_path('resources/icons_svg/docV_icon.png')).scaled(35, 35, QtCore.Qt.KeepAspectRatio))
-        self.icon_label.setMaximumHeight(30)
-        self.icon_label.setMaximumWidth(45)
-        self.icon_label.setContentsMargins(8,0,0,0)
+        self.icon_label.setPixmap(QPixmap(resource_path('resources/icons_svg/docV_icon.png')).scaled(28, 28, QtCore.Qt.KeepAspectRatio))
+        self.icon_label.setFixedSize(32, 30)
+        self.icon_label.setAlignment(QtCore.Qt.AlignCenter)
         # FILE button
         self.file_btn = QtWidgets.QPushButton(self.header_frame)
         self.file_btn.setContentsMargins(0,0,0,0)
         self.file_btn.setText("File")
-        self.file_btn.setMaximumHeight(30)
-        self.file_btn.setMaximumWidth(50)
+        self.file_btn.setFixedSize(64, 30)
         # SETTINGS button
-        # self.settings_btn = QtWidgets.QPushButton(self.header_frame)
-        # self.settings_btn.setContentsMargins(8,0,0,8)
-        # self.settings_btn.setText("Configurações")
-        # self.settings_btn.setMaximumHeight(30)
+        self.settings_btn = QtWidgets.QPushButton(self.header_frame)
+        self.settings_btn.setObjectName("settingsButton")
+        self.settings_btn.setCheckable(True)
+        self.settings_btn.setFixedSize(132, 30)
 
-        right_spacer = QtWidgets.QSpacerItem(10, 10, QtWidgets.QSizePolicy.Fixed, QtWidgets.QSizePolicy.Minimum)
-        spacer = QtWidgets.QSpacerItem(50, 35, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
+        spacer = QtWidgets.QSpacerItem(0, 0, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
         # CLOSE WINDOW button
         self.close_btn = QtWidgets.QPushButton(self.header_frame)
         self.close_btn.setIcon(QIcon(
@@ -80,18 +100,17 @@ class Ui_MainWindow(object):
         self.close_btn.setObjectName("close_btn")
         self.close_btn.setStyleSheet(style_closeBTN)
         # self.close_btn.setStyleSheet(style_closeBTN)
-        self.close_btn.setMaximumHeight(30)
-        self.close_btn.setMaximumWidth(45)
-        self.close_btn.setContentsMargins(0,0,10,0)
+        self.close_btn.setFixedSize(44, 30)
+        self.close_btn.setIconSize(QtCore.QSize(16, 16))
         #self.close_btn.setToolTip("Close Window")
         # MINIMIZE WINDOW button
         self.minimize_btn = QtWidgets.QPushButton(self.header_frame)
         self.minimize_btn.setIcon(QIcon(
             loadSvgIconColored(self.iconspath+'mini-new.svg')))
-        self.minimize_btn.setObjectName("close_btn")
+        self.minimize_btn.setObjectName("minimize_btn")
         self.minimize_btn.setStyleSheet(style_m_M)
-        self.minimize_btn.setMaximumHeight(30)
-        self.minimize_btn.setMaximumWidth(45)
+        self.minimize_btn.setFixedSize(44, 30)
+        self.minimize_btn.setIconSize(QtCore.QSize(16, 16))
         #self.minimize_btn.setToolTip("Minimize Window")
         # MAXIMIZE WINDOW button
         self.maxmize_btn = QtWidgets.QPushButton(self.header_frame)
@@ -99,8 +118,8 @@ class Ui_MainWindow(object):
             loadSvgIconColored(self.iconspath+'maxi-new.svg',color='#ffffff')))
         self.maxmize_btn.setObjectName("maxmize_btn")
         self.maxmize_btn.setStyleSheet(style_m_M)
-        self.maxmize_btn.setMaximumHeight(30)
-        self.maxmize_btn.setMaximumWidth(45)
+        self.maxmize_btn.setFixedSize(44, 30)
+        self.maxmize_btn.setIconSize(QtCore.QSize(16, 16))
         #self.maxmize_btn.setToolTip("Maxmize Window")
         self.file_btn.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
         # self.settings_btn.setSizePolicy(QtWidgets.QSizePolicy.Minimum, QtWidgets.QSizePolicy.Fixed)
@@ -117,12 +136,11 @@ class Ui_MainWindow(object):
         # adding widgets to layout
         self.headerLayout.addWidget(self.icon_label)
         self.headerLayout.addWidget(self.file_btn)
-        # self.headerLayout.addWidget(self.settings_btn)
+        self.headerLayout.addWidget(self.settings_btn)
         self.headerLayout.addItem(spacer)
         self.headerLayout.addWidget(self.minimize_btn)
         self.headerLayout.addWidget(self.maxmize_btn)
         self.headerLayout.addWidget(self.close_btn)
-        self.headerLayout.addItem(right_spacer)
 
         self.headerVL.addLayout(self.headerLayout)
         self.centralVL.addWidget(self.header_frame)
@@ -133,18 +151,20 @@ class Ui_MainWindow(object):
         self.fontSize_sp.setToolTip("Tamanho do texto")
         self.fontSize_sp.setRange(8, 72)  # Define o intervalo do tamanho da fonte
         self.fontSize_sp.setValue(16)  # Define o valor padrão
+        self.fontSize_sp.setFixedSize(72, 34)
+        self.fontSize_sp.setAlignment(QtCore.Qt.AlignCenter)
         # self.fontSize_sp.valueChanged.connect(self.update_font_size)  # Conecta a mudança de valor ao método
 
         self.fontStyle_cb = QComboBox(self.buttons_frame)
         self.fontStyle_cb.setToolTip("Fonte do texto")
-        self.fontStyle_cb.setMaximumWidth(130)
-        self.fontStyle_cb.setMaximumHeight(30)
+        self.fontStyle_cb.setFixedSize(160, 34)
         self.fontStyle_cb.setStyleSheet(style_utils)
         self.fontStyle_cb.addItems(["Arial", "Courier New", "Times New Roman"])
         # self.fontStyle_cb.currentIndexChanged.connect(self.update_font_style)
         
         self.editButtonsHL.addWidget(self.fontStyle_cb)
         self.editButtonsHL.addWidget(self.fontSize_sp)
+        self.editButtonsHL.addSpacing(8)
         
         # ================= Markdown Utilities ========================
         self.heading_btn = QtWidgets.QPushButton(self.buttons_frame)
@@ -168,7 +188,7 @@ class Ui_MainWindow(object):
         self.italic_btn.setStyleSheet(style_button2)
         self.italic_btn.setMinimumHeight(30)
         self.italic_btn.setMinimumWidth(15)
-        self.italic_btn.setIcon(loadSvgIconColored('resources/icons_svg/bx-italic.svg'))
+        self.italic_btn.setIcon(loadSvgIconColored(self.iconspath+'bx-italic.svg'))
         self.italic_btn.setToolTip("Italic Text")
         self.editButtonsHL.addWidget(self.italic_btn)
         
@@ -176,7 +196,7 @@ class Ui_MainWindow(object):
         self.quote_btn.setObjectName(mark_btn_id)
         self.quote_btn.setStyleSheet(style_button2)
         self.quote_btn.setMinimumHeight(30)
-        self.quote_btn.setIcon(loadSvgIconColored('resources/icons_svg/bxs-quote-right.svg'))
+        self.quote_btn.setIcon(loadSvgIconColored(self.iconspath+'bxs-quote-right.svg'))
         self.quote_btn.setToolTip("Block Quote")
         self.editButtonsHL.addWidget(self.quote_btn)
         
@@ -211,9 +231,15 @@ class Ui_MainWindow(object):
         self.taskList_btn.setObjectName(mark_btn_id)
         self.taskList_btn.setStyleSheet(style_button2)
         self.taskList_btn.setMinimumHeight(30)
-        self.taskList_btn.setIcon(loadSvgIconColored('resources/icons_svg/bxs-check.svg'))
+        self.taskList_btn.setIcon(loadSvgIconColored(self.iconspath+'bxs-check.svg'))
         self.taskList_btn.setToolTip("Task List")
         self.editButtonsHL.addWidget(self.taskList_btn)
+
+        for button in (self.heading_btn, self.bold_btn, self.italic_btn, self.quote_btn,
+                       self.link_btn, self.unList_btn, self.nList_btn, self.taskList_btn):
+            button.setFixedSize(34, 34)
+            button.setIconSize(QtCore.QSize(18, 18))
+        self.editButtonsHL.addStretch()
         
         #========================================= adding input_frame to centralVL
         self.centralVL.addWidget(self.buttons_frame)
@@ -221,7 +247,9 @@ class Ui_MainWindow(object):
         # ================= Spliter, InputArea(EditArea), tab_widget
         # editArea is for a tab on tab_widget, added on call of function new_file() defined in main.py
         self.tab_widget = QtWidgets.QTabWidget()
+        self.tab_widget.setTabBar(EditorTabBar(self.tab_widget))
         self.tab_widget.setTabsClosable(True)
+        self.tab_widget.tabBar().setExpanding(False)
         self.tab_widget.setMinimumHeight(200)
         # self.tab_widget.setMaximumHeight(400)
         self.splitter = QSplitter(QtCore.Qt.Vertical)
@@ -235,7 +263,11 @@ class Ui_MainWindow(object):
         font.setPointSize(16)
         self.splitter.addWidget(self.tab_widget)
         #========================================= adding splitter to centralVL
-        self.centralVL.addWidget(self.splitter)
+        self.content_stack = QtWidgets.QStackedWidget(self.centralwidget)
+        self.settings_page = SettingsPage()
+        self.content_stack.addWidget(self.splitter)
+        self.content_stack.addWidget(self.settings_page)
+        self.centralVL.addWidget(self.content_stack)
         
         # self.previewArea = QWebEngineView()
         self.previewArea2 = QTextBrowser()
@@ -267,6 +299,21 @@ class Ui_MainWindow(object):
     def retranslateUi(self, MainWindow):
         _translate = QtCore.QCoreApplication.translate
         MainWindow.setWindowTitle(_translate("MainWindow", "DocViewer"))
+        self.file_btn.setText(tr("File"))
+        self.settings_btn.setText(tr("Settings"))
+        self.fontSize_sp.setToolTip(tr("Font size"))
+        self.fontStyle_cb.setToolTip(tr("Font family"))
+        for button, text in (
+            (self.heading_btn, "Heading"), (self.bold_btn, "Bold"),
+            (self.italic_btn, "Italic"), (self.quote_btn, "Quote"),
+            (self.link_btn, "Link"), (self.unList_btn, "Unordered list"),
+            (self.nList_btn, "Numbered list"), (self.taskList_btn, "Task list"),
+            (self.close_btn, "Close"), (self.minimize_btn, "Minimize"),
+            (self.maxmize_btn, "Maximize or restore"),
+        ):
+            button.setToolTip(tr(text))
+        self.settings_page.retranslate()
+        self.tab_widget.tabBar().retranslate()
         self.heading_btn.setText("")
         self.bold_btn.setText("")
         self.italic_btn.setText("")

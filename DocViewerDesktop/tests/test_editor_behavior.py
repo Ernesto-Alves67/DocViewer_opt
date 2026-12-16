@@ -7,6 +7,7 @@ Execute: python -m unittest discover -s DocViewerDesktop/tests -v
 
 import ast
 import os
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -14,6 +15,8 @@ from unittest.mock import Mock, call, mock_open, patch
 
 
 DESKTOP = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(DESKTOP))
+from config.translations import tr
 
 
 def load_methods(relative_path, class_name, dependencies):
@@ -40,12 +43,16 @@ class EditorBehaviorTests(unittest.TestCase):
             "os": os, "QTextEdit": TextEdit, "QFileDialog": self.dialog,
             "QMessageBox": self.message, "QWidget": Mock(),
             "QVBoxLayout": Mock(), "markdown": Mock(), "style_text_edit": "editor-style",
+            "tr": tr,
         }
         core_class = load_methods(Path("editor/editor_core.py"), "MarkdownEditor", self.dependencies)
         edit_class = load_methods(Path("editor/actions/edit_actions.py"), "EditActionsMixin", self.dependencies)
         file_class = load_methods(Path("editor/actions/file_actions.py"), "FileActionsMixin", self.dependencies)
         editor_class = type("EditorUnderTest", (core_class, edit_class, file_class), {})
         self.editor = editor_class.__new__(editor_class)
+        self.editor.theme_manager = SimpleNamespace(
+            style_editor=lambda editor: editor.setStyleSheet("editor-style")
+        )
         self.editor.file_watcher = Mock()
         self.editor.file_watcher.files.return_value = []
         self.tab = Mock()

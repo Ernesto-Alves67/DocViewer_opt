@@ -1,13 +1,23 @@
+from PySide6.QtCore import QDir
+
 from .ui_utils import resource_path
+
+# O prefixo evita caminhos Windows e espaços dentro das URLs do QSS.
+QDir.addSearchPath("docviewericons", resource_path("resources/icons_svg"))
 
 class ButtonStyles:
     """Estilos relacionados a botões"""
     mark_btn_id = "mark-btn"
 
     style_button2 = """
-    QPushButton{
-    border: 1px solid white;border-bottom: 1px solid white;}
-    QPushButton#mark-btn:hover{\tborder: 1px solid black;border-bottom: 1px solid black;}
+    QPushButton {
+        border: 1px solid #888888;
+        border-radius: 4px;
+        padding: 0;
+    }
+    QPushButton#mark-btn:hover {
+        border: 1px solid #3399FF;
+    }
     """
 
     style_button = """
@@ -32,6 +42,7 @@ class ComboStyles:
         background-color: #1C1C1C;
         color: #FFFFFF;
         border: 1px solid white;
+        padding: 0 28px 0 8px;
     }
     QComboBox:hover
     {
@@ -55,9 +66,10 @@ class CloseButtonStyles:
     """Estilos para o botão de fechar"""
     style_closeBTN = """
     QPushButton {
-        border: none;
         background-color: transparent;
-        border: 1px solid #f4696b;
+        border: 1px solid #444444;
+        border-radius: 4px;
+        padding: 0;
     }
     QPushButton:hover {
         background-color: #f4696b;  /* cor de fundo*/
@@ -67,20 +79,20 @@ class CloseButtonStyles:
 
 class MiscStyles:
     """Outros estilos (splitter, preview, text edits, etc.)"""
-    icons_path = resource_path("resources/icons_svg/")
+    icons_path = "docviewericons:"
 
     btn_max_min = """
     QPushButton {
-        font-size: 18px;
-        color: #000000;
-        border: 1px solid #007BFF;
+        color: #FFFFFF;
+        border: 1px solid #444444;
         border-radius: 4px;
-        font-weight: bold;
+        padding: 0;
         background-color: transparent;
     }
     QPushButton:hover {
         
-        border-color: white;
+        border-color: #3399FF;
+        background-color: #252b33;
     }
     """
 
@@ -143,7 +155,8 @@ class MiscStyles:
         color: white;
         font-weight: bold;
         border: 1px solid #FFFFFF;
-        padding : 4px;
+        border-radius: 4px;
+        padding: 4px 22px 4px 8px;
 
     }}
 
@@ -226,8 +239,9 @@ class MiscStyles:
     QDoubleSpinBox::down-arrow,
     QDateTimeEdit::down-arrow
     {{
-        image: url({icons_path}/down-arrow.svg);
+        image: url("{icons_path}down-arrow.svg");
         width: 7px;
+        height: 7px;
 
     }}
 
@@ -236,8 +250,9 @@ class MiscStyles:
     QDoubleSpinBox::up-arrow,
     QDateTimeEdit::up-arrow
     {{
-        image: url({icons_path}/up-arrow.svg);
+        image: url("{icons_path}up-arrow.svg");
         width: 7px;
+        height: 7px;
         color: #3F75A8;
     }}
 

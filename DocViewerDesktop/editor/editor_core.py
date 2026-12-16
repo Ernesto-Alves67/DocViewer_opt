@@ -1,19 +1,28 @@
 from PySide6 import QtGui, QtCore
 from PySide6.QtCore import Qt, QEvent, QFileSystemWatcher
 from PySide6.QtGui import QTextCursor
-from PySide6.QtWidgets import QTextEdit
+from PySide6.QtWidgets import QApplication, QTextEdit
 from notifypy import Notify
+import re
 
+from config.preferences import Preferences
+from config.translations import LanguageManager, tr
 from editor.actions.edit_actions import EditActionsMixin
 from editor.actions.file_actions import FileActionsMixin
 from ui.main_window import MainWindow
 from ui.ui_docV import Ui_MainWindow
+from ui.themes import ThemeManager
 
 
 class MarkdownEditor(MainWindow, EditActionsMixin, FileActionsMixin):
     
     def __init__(self, file_to_open=None):
         super().__init__()
+        self.preferences = Preferences()
+        self.language_manager = LanguageManager()
+        self.language_manager.set_language(self.preferences.language)
+        self.theme_manager = ThemeManager(QApplication.instance())
+        self.theme_manager.set_theme(self.preferences.theme)
         self.tray_icon = None
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
@@ -34,6 +43,12 @@ class MarkdownEditor(MainWindow, EditActionsMixin, FileActionsMixin):
         # self.init_tray_icon()
 
         self.connect_buttons()
+        self.ui.settings_page.set_preferences(self.preferences.theme, self.preferences.language)
+        self.ui.settings_btn.toggled.connect(self.show_settings)
+        self.ui.settings_page.back_requested.connect(self.show_editor)
+        self.ui.settings_page.theme_changed.connect(self.set_theme)
+        self.ui.settings_page.language_changed.connect(self.set_language)
+        self.theme_manager.apply_to_window(self)
         if file_to_open:
             self.open_initial_File(file_path_str=file_to_open)
         self.setFocus()
@@ -43,6 +58,45 @@ class MarkdownEditor(MainWindow, EditActionsMixin, FileActionsMixin):
         self.ui.previewArea2.installEventFilter(self)
         self.ui.tab_widget.installEventFilter(self)
         self.ui.editArea.installEventFilter(self)
+
+    def show_settings(self, visible=True):
+        with QtCore.QSignalBlocker(self.ui.settings_btn):
+            self.ui.settings_btn.setChecked(visible)
+        self.ui.buttons_frame.setVisible(not visible)
+        self.ui.content_stack.setCurrentWidget(self.ui.settings_page if visible else self.ui.splitter)
+
+    def show_editor(self):
+        self.show_settings(False)
+
+    def _save_preferences(self):
+        successful = self.preferences.save(self.theme_manager.theme_id, self.language_manager.language)
+        self.ui.settings_page.set_save_status(successful)
+
+    def set_theme(self, theme_id):
+        self.theme_manager.set_theme(theme_id)
+        self.theme_manager.apply_to_window(self)
+        self.ui.settings_page.set_preferences(theme_id, self.language_manager.language)
+        if self.ui.editArea is not None:
+            self.updateAfterTabChange(self.ui.editArea)
+        self._save_preferences()
+
+    def set_language(self, language):
+        self.language_manager.set_language(language)
+        self.ui.retranslateUi(self)
+        self.ui.settings_page.set_preferences(self.theme_manager.theme_id, language)
+        for action, text in zip(self.ui.menu.actions(), ("New file", "Open file", "Save file")):
+            action.setText(tr(text))
+        for tab, file_info in self.ui.open_files.items():
+            if not file_info[2]:
+                continue
+            generated_name = re.fullmatch(r"(?:Novo Arquivo|New File) \((\d+)\)", file_info[0])
+            if generated_name is None:
+                continue
+            file_info[0] = f"{tr('New File')} ({generated_name.group(1)})"
+            index = self.ui.tab_widget.indexOf(tab)
+            suffix = "*" if file_info[1] else ""
+            self.ui.tab_widget.setTabText(index, file_info[0] + suffix)
+        self._save_preferences()
 
     def _on_file_changed(self, path):
         """Internal slot connected to QFileSystemWatcher.fileChanged.
@@ -201,11 +255,8 @@ class MarkdownEditor(MainWindow, EditActionsMixin, FileActionsMixin):
         """
         Lança uma notificação usando o serviço D-Bus 'org.freedesktop.Notifications'.
         """
-        title = 'DocViewer - Arquivo Modificado'
-        message = (
-            f"O arquivo {path} foi modificado no disco por um programa externo. "
-            "Alterações carregadas automaticamente."
-        )
+        title = tr("DocViewer - File modified")
+        message = tr("The file {path} was modified on disk by another program. Changes loaded automatically.", path=path)
 
         # 1. Cria a instância de notificação
         notifier = Notify()

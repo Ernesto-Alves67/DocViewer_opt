@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (
 )
 import os
 
-from ui.ui_styles import style_text_edit
+from config.translations import tr
 
 
 class FileActionsMixin:
@@ -14,7 +14,7 @@ class FileActionsMixin:
         self.ui.tab_widget.setStyleSheet("border-left: none;border-right: none;")
         layout = QVBoxLayout()
         text_edit = QTextEdit()
-        text_edit.setStyleSheet(style_text_edit)
+        self.theme_manager.style_editor(text_edit)
         text_edit.setAcceptRichText(False)
         self.actual_text_edit = text_edit
         text_edit.setTabStopDistance(32)
@@ -33,7 +33,7 @@ class FileActionsMixin:
 
     def generate_new_file_name(self):
         self.ui.new_file_count += 1
-        base_name = "Novo Arquivo"
+        base_name = tr("New File")
         file_name = f"{base_name} ({self.ui.new_file_count})"
         existing_tabs = [self.ui.tab_widget.tabText(i) for i in range(self.ui.tab_widget.count())]
         while file_name in existing_tabs:
@@ -62,8 +62,8 @@ class FileActionsMixin:
         file_path = self.ui.open_files[tab_widget][0]  # Caminho atual do arquivo
         current_dir = os.path.dirname(file_path)  # Diretório atual do arquivo
 
-        new_name, ok = QInputDialog.getText(self, "Renomear arquivo",
-                                            "Novo nome para o arquivo:",
+        new_name, ok = QInputDialog.getText(self, tr("Rename file"),
+                                            tr("New file name:"),
                                             text=os.path.basename(current_name))
         if ok and new_name.strip():
             new_file_path = os.path.join(current_dir, new_name.strip())
@@ -102,8 +102,8 @@ class FileActionsMixin:
 
         if text_edit and text_edit.document().isModified():
             # Pergunta ao usuário se ele quer salvar as alterações
-            reply = QMessageBox.question(self, "Arquivo Modificado",
-                                         "O arquivo foi modificado. Deseja salvar as alterações?",
+            reply = QMessageBox.question(self, tr("Modified file"),
+                                         tr("The file has been modified. Do you want to save the changes?"),
                                          QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
 
             if reply == QMessageBox.Yes:
@@ -115,8 +115,8 @@ class FileActionsMixin:
         return False
 
     def saveFileDialog(self):
-        filter = "Markdown Files (*.md);;All Files (*)"
-        fname, _ = QFileDialog.getSaveFileName(self, 'Save file', '', filter)
+        filter = tr("Markdown Files (*.md);;All Files (*)")
+        fname, _ = QFileDialog.getSaveFileName(self, tr("Save file"), '', filter)
         current_index = self.ui.tab_widget.currentIndex()
         current_tab = self.ui.tab_widget.widget(current_index)
         if fname and fname != '':
@@ -165,8 +165,8 @@ class FileActionsMixin:
     def open_here(self, tab_index):
         """Abre um arquivo na aba selecionada, substituindo o conteúdo atual"""
         options = QFileDialog.Options()
-        file_path, full_path = QFileDialog.getOpenFileName(self, "Abrir Arquivo", "",
-                                                   "Todos os Arquivos (*);;Arquivos de Texto (*.txt);;Markdown Files (*.md)",
+        file_path, full_path = QFileDialog.getOpenFileName(self, tr("Open file"), "",
+                                                   tr("All Files (*);;Text Files (*.txt);;Markdown Files (*.md)"),
                                                    options=options)
         if not file_path:
             return
@@ -216,8 +216,8 @@ class FileActionsMixin:
     def showDialogAndOpenFile(self):
         options = QFileDialog.Options()
         options |= QFileDialog.ReadOnly
-        filter = "Markdown Files (*.md);;All Files (*)"
-        file_path, _ = QFileDialog.getOpenFileName(self, "Abrir Arquivo", "", filter, options=options)
+        filter = tr("Markdown Files (*.md);;All Files (*)")
+        file_path, _ = QFileDialog.getOpenFileName(self, tr("Open file"), "", filter, options=options)
 
         if file_path:
             file_name = os.path.basename(file_path)
@@ -233,6 +233,7 @@ class FileActionsMixin:
 
         # Criando uma área de texto
         text_edit = QTextEdit()  # TextEditWithLineNumbers()
+        self.theme_manager.style_editor(text_edit)
         text_edit.setTabStopDistance(32)
         text_edit.setAcceptRichText(False)
         layout.addWidget(text_edit)
@@ -307,7 +308,7 @@ class FileActionsMixin:
 class CustomConfirmDialog(QDialog):
     def __init__(self, message, parent=None):
         super().__init__(parent)
-        self.setWindowTitle('DocViewer - Arquivo Modificado')
+        self.setWindowTitle(tr("DocViewer - File modified"))
         self.setMinimumSize(600, 300)  # <<< Agora funciona!
         # self.setSizeGripEnabled(True)  # Permite redimensionar
 
@@ -324,8 +325,8 @@ class CustomConfirmDialog(QDialog):
         button_layout = QHBoxLayout()
 
         # Botões
-        btn_yes = QPushButton('Sim')
-        btn_no = QPushButton('Não')
+        btn_yes = QPushButton(tr("Yes"))
+        btn_no = QPushButton(tr("No"))
 
         # Conexões
         btn_yes.clicked.connect(lambda: self.done(QMessageBox.StandardButton.Yes))

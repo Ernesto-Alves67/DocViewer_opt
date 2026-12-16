@@ -3,6 +3,7 @@ from PySide6 import QtGui, QtCore
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QTextCursor
 from PySide6.QtWidgets import QMenu
+from config.translations import tr
 
 
 class EditActionsMixin:
@@ -37,17 +38,17 @@ class EditActionsMixin:
 
     def create_file_menu(self):
         menu = QMenu()
-        new_file_act = QAction("Novo arquivo", self)
+        new_file_act = QAction(tr("New file"), self)
         new_file_act.setShortcut("Ctrl+N")
         new_file_act.triggered.connect(self.new_file)
         menu.addAction(new_file_act)
 
-        open_file_act = QAction("Abrir Arquivo", self)
+        open_file_act = QAction(tr("Open file"), self)
         open_file_act.setShortcut("Ctrl+O")
         open_file_act.triggered.connect(self.showDialogAndOpenFile)
         menu.addAction(open_file_act)
 
-        save_file_act = QAction("Salvar Arquivo", self)
+        save_file_act = QAction(tr("Save file"), self)
         save_file_act.setShortcut("Ctrl+S")
         save_file_act.triggered.connect(self.saveFile)
         menu.addAction(save_file_act)
@@ -59,6 +60,7 @@ class EditActionsMixin:
         pass
 
     def show_menu(self):
+        self.show_editor()
         self.ui.menu.exec(self.ui.file_btn.mapToGlobal(self.ui.file_btn.rect().bottomLeft()))
         # if not self.has_open_menu:
         #     self.has_open_menu = True
@@ -89,13 +91,13 @@ class EditActionsMixin:
                     # Cria o menu de contexto
             menu = QMenu(self)
 
-            rename_action = QAction("Renomear arquivo", self)
+            rename_action = QAction(tr("Rename file"), self)
             rename_action.triggered.connect(lambda: self.renameTab(tab_index, tab_widget))
 
-            open_action = QAction("Abrir aqui", self)
+            open_action = QAction(tr("Open here"), self)
             open_action.triggered.connect(lambda: self.open_here(tab_index))
 
-            save_action = QAction("Salvar arquivo", self)
+            save_action = QAction(tr("Save file"), self)
             save_action.triggered.connect(lambda: self.saveFile())
 
             # Adiciona as ações ao menu
@@ -298,6 +300,7 @@ class EditActionsMixin:
         </body>
         </html>
         """
+        self.complete_html = self.theme_manager.preview_html(self.complete_html)
     
     def verifyChangesAndSetTabName(self):
         current_index = self.ui.tab_widget.currentIndex()

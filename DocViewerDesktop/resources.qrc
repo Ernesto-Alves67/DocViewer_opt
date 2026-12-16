@@ -1,6 +1,12 @@
 <RCC>
   <qresource prefix="/icons">
     <file>resources/icons_svg/down-arrow.svg</file>
-    <file>resources/icons_svg/arrow-up.png</file>
+    <file>resources/icons_svg/up-arrow.svg</file>
+    <file>resources/icons_svg/checkmark.svg</file>
+    <file>resources/icons_svg/check-partial.svg</file>
+    <file>resources/icons_svg/tab-close.svg</file>
+    <file>resources/icons_svg/tab-close-dark.svg</file>
+    <file>resources/icons_svg/up-arrow-dark.svg</file>
+    <file>resources/icons_svg/down-arrow-dark.svg</file>
   </qresource>
 </RCC>
