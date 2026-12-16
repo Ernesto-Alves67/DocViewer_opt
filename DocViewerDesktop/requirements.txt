@@ -1,0 +1,4 @@
+PySide6
+markdown
+PyInstaller
+notify_py
