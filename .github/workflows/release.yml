@@ -68,15 +68,9 @@ jobs:
         shell: bash
         run: |
           python -m PyInstaller \
-            --noconfirm --onefile --windowed --name DocViewer \
+            --noconfirm \
             --distpath dist --workpath build/pyinstaller \
-            --paths DocViewerDesktop \
-            --icon DocViewerDesktop/resources/icons_svg/doc_icon.ico \
-            --add-data "DocViewerDesktop/ui/dark-high-v0.qss:ui" \
-            --add-data "DocViewerDesktop/resources/icons_svg:resources/icons_svg" \
-            --collect-submodules markdown.extensions \
-            --collect-all notifypy \
-            DocViewerDesktop/main.py
+            DocViewer.spec
 
       - name: Package Linux executable
         if: runner.os == 'Linux'

@@ -10,10 +10,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 DESKTOP = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(DESKTOP))
 
-from PySide6.QtCore import QEvent, QSettings, Qt, QTimer
-from PySide6.QtGui import QFont, QFontDatabase
+from PySide6.QtCore import QEvent, QSettings, Qt
+from PySide6.QtGui import QFont, QFontDatabase, QWindow
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QMessageBox, QTabBar
+from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox, QTabBar, QToolButton
 
 from config.preferences import Preferences
 from config.translations import LanguageManager, tr
@@ -108,17 +108,18 @@ class SettingsIntegrationTests(unittest.TestCase):
         tabs = self.window.ui.tab_widget
         original_tab = tabs.currentWidget()
         QTest.mouseClick(self.window.ui.settings_btn, Qt.MouseButton.LeftButton)
-        self.assertIs(self.window.ui.content_stack.currentWidget(), self.window.ui.settings_page)
-        self.assertFalse(self.window.ui.buttons_frame.isVisible())
+        dialog = self.window.ui.settings_dialog
+        self.assertIs(self.app.activeModalWidget(), dialog)
+        self.assertIs(dialog.parentWidget(), self.window)
+        self.assertTrue(self.window.ui.buttons_frame.isVisible())
         self.assertEqual(tabs.count(), 1)
         QTest.mouseClick(self.window.ui.settings_page.back_button, Qt.MouseButton.LeftButton)
-        self.assertIs(self.window.ui.content_stack.currentWidget(), self.window.ui.splitter)
+        self.assertFalse(dialog.isVisible())
         self.assertIs(tabs.currentWidget(), original_tab)
         self.window.show_settings()
-        QTimer.singleShot(0, self.window.ui.menu.close)
-        QTest.mouseClick(self.window.ui.file_btn, Qt.MouseButton.LeftButton)
-        self.assertFalse(self.window.ui.settings_btn.isChecked())
-        self.assertIs(self.window.ui.content_stack.currentWidget(), self.window.ui.splitter)
+        dialog.reject()
+        self.assertIsNone(self.app.activeModalWidget())
+        self.assertTrue(self.window.shortcut_manager.enabled)
 
     def test_theme_choices_update_editor_preview_and_persist_without_editing_document(self):
         self.editor.insertPlainText("# Documento\n\nConteúdo #161b22 preservado.")
@@ -136,6 +137,142 @@ class SettingsIntegrationTests(unittest.TestCase):
                 color = preview.pixelColor(preview.width() - 20, preview.height() - 20).name()
                 expected = "#161b22" if theme_id in ("high_contrast", "legacy") else PALETTES[theme_id]["surface"]
                 self.assertEqual(color, expected)
+
+    def test_gear_and_dialog_icons(self):
+        ui = self.window.ui
+        self.assertEqual(ui.settings_btn.text(), "")
+        self.assertFalse(ui.settings_btn.icon().isNull())
+        self.assertLess(ui.settings_btn.geometry().right(), ui.minimize_btn.geometry().left())
+        self.assertFalse(self.window.windowIcon().isNull())
+        for dialog in (ui.settings_dialog, QMessageBox(self.window), QInputDialog(self.window), QFileDialog(self.window)):
+            self.assertEqual(dialog.windowIcon().cacheKey(), self.window.windowIcon().cacheKey())
+
+    def test_all_resize_grips_follow_window_state_and_cursor_direction(self):
+        window = self.window
+        w, h = window.width() - 1, window.height() - 1
+        for x, y, edge, cursor in (
+            (0, 0, Qt.TopEdge | Qt.LeftEdge, Qt.SizeFDiagCursor),
+            (w, 0, Qt.TopEdge | Qt.RightEdge, Qt.SizeBDiagCursor),
+            (0, h, Qt.BottomEdge | Qt.LeftEdge, Qt.SizeBDiagCursor),
+            (w, h, Qt.BottomEdge | Qt.RightEdge, Qt.SizeFDiagCursor),
+            (0, h//2, Qt.LeftEdge, Qt.SizeHorCursor), (w, h//2, Qt.RightEdge, Qt.SizeHorCursor),
+            (w//2, 0, Qt.TopEdge, Qt.SizeVerCursor), (w//2, h, Qt.BottomEdge, Qt.SizeVerCursor),
+        ):
+            grip = window.childAt(x, y)
+            self.assertEqual(grip.edges, edge)
+            self.assertEqual(grip.cursor().shape(), cursor)
+            with patch.object(QWindow, "startSystemResize", return_value=True) as resize:
+                QTest.mouseClick(grip, Qt.LeftButton)
+                resize.assert_called_once_with(edge)
+        window.showMaximized()
+        self.app.processEvents()
+        self.assertTrue(all(grip.isHidden() for grip in window.resize_grips.values()))
+        window.showNormal()
+        self.app.processEvents()
+        self.assertIs(window.childAt(1, 1), window.resize_grips[Qt.TopEdge | Qt.LeftEdge])
+
+    def test_close_button_keeps_clickable_inset_after_adding_switching_and_restyling_tabs(self):
+        tabs = self.window.ui.tab_widget
+        bar = tabs.tabBar()
+
+        def button_and_gap(index):
+            slot = bar.tabButton(index, QTabBar.ButtonPosition.RightSide)
+            button = slot.findChild(QToolButton)
+            corner = button.mapTo(bar, button.rect().topRight())
+            self.assertFalse(button.icon().isNull())
+            return button, bar.tabRect(index).right() - corner.x()
+
+        initial = button_and_gap(0)[1]
+        self.assertGreaterEqual(initial, 8)
+        for i in range(6):
+            self.window.new_file()
+        self.window.set_theme("neutral_light")
+        tabs.setTabText(3, "Nome longo do documento.md")
+        tabs.setCurrentIndex(3)
+        self.app.processEvents()
+        for i in range(tabs.count()):
+            self.assertEqual(button_and_gap(i)[1], initial)
+        original = tabs.widget(3)
+        QTest.mouseClick(button_and_gap(3)[0], Qt.LeftButton)
+        self.assertEqual(tabs.count(), 6)
+        self.assertEqual(tabs.indexOf(original), -1)
+
+    def test_preview_links_and_surrounding_text_contrast_across_themes(self):
+        self.editor.setPlainText("Texto antes do [link legível](https://example.org) e depois.")
+
+        def luminance(color):
+            channels = (color.redF(), color.greenF(), color.blueF())
+            return sum(weight * (v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4)
+                       for v, weight in zip(channels, (.2126, .7152, .0722)))
+
+        preview = self.window.ui.previewArea2
+        for theme in PALETTES:
+            self.window.set_theme(theme)
+            self.app.processEvents()
+            image = preview.viewport().grab().toImage()
+            background = luminance(image.pixelColor(image.width() - 20, image.height() - 20))
+            for word in ("Texto", "link legível", "depois"):
+                fmt = preview.document().find(word).charFormat()
+                self.assertEqual(fmt.isAnchor(), word == "link legível")
+                if fmt.isAnchor():
+                    self.assertTrue(fmt.fontUnderline())
+                fg = luminance(fmt.foreground().color())
+                self.assertGreaterEqual((max(background, fg) + .05) / (min(background, fg) + .05), 4.5, (theme, word))
+
+    def test_sync_scroll_both_directions_across_renders_and_tabs_and_restart(self):
+        window = self.window
+        self.editor.setPlainText("\n\n".join(f"## Heading {i}" for i in range(150)))
+        self.app.processEvents()
+        source = self.editor.verticalScrollBar()
+        preview = window.ui.previewArea2.verticalScrollBar()
+        self.assertGreater(source.maximum(), 0)
+        self.assertGreater(preview.maximum(), 0)
+        source.setValue(source.maximum() // 2)
+        self.assertAlmostEqual(preview.value() / preview.maximum(), .5, places=2)
+        preview.setValue(preview.maximum())
+        self.assertEqual(source.value(), source.maximum())
+        window.ui.sync_scroll.click()
+        preview.setValue(42)
+        source.setValue(0)
+        window.updateAfterTabChange(self.editor)
+        self.assertEqual(preview.value(), 42)
+        self.assertFalse(self.preferences().sync_scroll)
+        self.assertFalse(self.new_window().ui.sync_scroll.isChecked())
+        window.ui.sync_scroll.click()
+        self.assertEqual(preview.value(), 0)
+        window.new_file()
+        self.app.processEvents()
+        source.setValue(source.maximum())
+        self.assertEqual(preview.value(), 0)
+        window.ui.tab_widget.setCurrentIndex(0)
+        self.app.processEvents()
+        self.assertEqual(preview.value(), preview.maximum())
+
+    def test_recent_files_persist_reorder_and_reopen_only_successful_reads(self):
+        self.window.ui.menu.aboutToShow.emit()
+        self.assertFalse(self.window.recent_separator.isVisible())
+        self.assertFalse(self.window.recent_menu.menuAction().isVisible())
+        paths = [Path(self.directory.name, f"Arquivo & {index}.md") for index in range(12)]
+        for path in paths:
+            path.write_text(path.name, encoding="utf-8")
+            self.window.open_initial_File(str(path))
+        self.window.open_initial_File(str(paths[5]))
+        expected = [str(paths[5])] + [str(p) for p in reversed(paths[2:]) if p != paths[5]]
+        restarted = self.new_window()
+        restarted.populate_recent_files()
+        actions = restarted.recent_menu.actions()
+        self.assertTrue(restarted.recent_separator.isVisible())
+        self.assertTrue(restarted.recent_menu.menuAction().isVisible())
+        self.assertEqual(len(actions), 10)
+        self.assertEqual(restarted.preferences.recent_files(), expected)
+        actions[-1].trigger()
+        self.assertEqual(restarted.ui.editArea.toPlainText(), paths[2].name)
+        self.assertEqual(self.preferences().recent_files()[0], str(paths[2]))
+        paths[2].unlink()
+        with patch("editor.actions.edit_actions.QMessageBox.warning") as warning:
+            actions[-1].trigger()
+            warning.assert_called_once()
+        self.assertEqual(restarted.ui.tab_widget.count(), 2)
 
     def test_legacy_has_light_editor_dark_preview_and_readable_underlined_links(self):
         self.editor.insertPlainText("[nome_link](https://example.com)\n\n## O amanhã depois do agora\n\n- [x] que o amanhã")
@@ -182,19 +319,19 @@ class SettingsIntegrationTests(unittest.TestCase):
         combo = self.window.ui.settings_page.language_combo
         combo.setCurrentIndex(combo.findData("en"))
         self.assertEqual(self.window.ui.file_btn.text(), "File")
-        self.assertEqual(self.window.ui.settings_btn.text(), "Settings")
+        self.assertEqual(self.window.ui.settings_btn.accessibleName(), "Settings")
         self.assertEqual(self.window.ui.bold_btn.toolTip(), "Bold")
         bar = self.window.ui.tab_widget.tabBar()
         close_button = bar.tabButton(0, QTabBar.ButtonPosition.RightSide)
         self.assertEqual(close_button.toolTip(), "Close tab")
         self.assertEqual([action.text() for action in self.window.ui.menu.actions()],
-                         ["New file", "Open file", "Save file"])
+                         ["New file", "Open file", "Save file", "", "Recent files"])
         self.assertEqual(self.window.ui.tab_widget.tabText(0), "New File (1)*")
         self.assertEqual(self.preferences().language, "en")
         self.assertEqual(self.document_state(), before)
         combo.setCurrentIndex(combo.findData("pt_BR"))
         self.assertEqual(self.window.ui.file_btn.text(), "Arquivo")
-        self.assertEqual(self.window.ui.settings_btn.text(), "Configurações")
+        self.assertEqual(self.window.ui.settings_btn.toolTip(), "Configurações")
         self.assertEqual(self.window.ui.bold_btn.toolTip(), "Negrito")
         self.assertEqual(close_button.toolTip(), "Fechar aba")
         self.assertEqual(self.window.ui.tab_widget.tabText(0), "Novo Arquivo (1)*")
@@ -242,7 +379,10 @@ class SettingsIntegrationTests(unittest.TestCase):
         self.assertIn('<code>#161b22</code>', changed)
         self.assertIn('background: #ffffff', changed)
         self.window.set_theme("high_contrast")
-        self.assertEqual(self.window.theme_manager.preview_html(original), original)
+        changed = self.window.theme_manager.preview_html(original)
+        self.assertIn("background: #161b22", changed)
+        self.assertIn("text-decoration: underline", changed)
+        self.assertTrue(changed.endswith("<code>#161b22</code>"))
 
     def test_save_failure_is_visible_and_does_not_revert_current_choices(self):
         with patch.object(self.window.preferences, "save", return_value=False):

@@ -1,5 +1,7 @@
 <RCC>
   <qresource prefix="/icons">
+    <file>resources/icons_svg/settings.svg</file>
+    <file>resources/icons_svg/code-block.svg</file>
     <file>resources/icons_svg/down-arrow.svg</file>
     <file>resources/icons_svg/up-arrow.svg</file>
     <file>resources/icons_svg/checkmark.svg</file>

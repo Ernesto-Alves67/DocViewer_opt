@@ -9,21 +9,44 @@ from ui.settings_page import SettingsPage
 
 
 class EditorTabBar(QtWidgets.QTabBar):
-    def tabLayoutChange(self):
-        super().tabLayoutChange()
+    def tabInserted(self, index):
+        super().tabInserted(index)
+        for side in (self.ButtonPosition.LeftSide, self.ButtonPosition.RightSide):
+            native = self.tabButton(index, side)
+            if native is not None:
+                self.setTabButton(index, side, None)
+                native.deleteLater()
+        slot = QtWidgets.QWidget(self)
+        slot.setObjectName("tabCloseSlot")
+        slot.setFixedSize(38, 26)
+        button = QtWidgets.QToolButton(slot)
+        button.setObjectName("tabClose")
+        button.setFixedSize(24,24)
+        button.setIconSize(QtCore.QSize(12, 12))
+        button.move(2, 1)
+        button.setFocusPolicy(QtCore.Qt.NoFocus)
+        button.clicked.connect(lambda: self._close_tab(slot))
+        self.setTabButton(index, self.ButtonPosition.RightSide, slot)
+        self._translate_close(slot)
+
+    def _close_tab(self, slot):
         for index in range(self.count()):
-            close_button = self.tabButton(index, self.ButtonPosition.RightSide)
-            if close_button is not None:
-                # Desloca também a área clicável, sem reduzir o desenho do ícone.
-                close_button.move(self.tabRect(index).right() - close_button.width() - 8,
-                                  close_button.y())
-        self.retranslate()
+            if self.tabButton(index, self.ButtonPosition.RightSide) is slot:
+                self.tabCloseRequested.emit(index)
+                return
+
+    def _translate_close(self, slot):
+        label = tr("Close tab")
+        slot.setToolTip(label)
+        button = slot.findChild(QtWidgets.QToolButton)
+        button.setToolTip(label)
+        button.setAccessibleName(label)
 
     def retranslate(self):
         for index in range(self.count()):
             close_button = self.tabButton(index, self.ButtonPosition.RightSide)
             if close_button is not None:
-                close_button.setToolTip(tr("Close tab"))
+                self._translate_close(close_button)
 
 
 class Ui_MainWindow(object):
@@ -42,7 +65,7 @@ class Ui_MainWindow(object):
         self.centralVL = QtWidgets.QVBoxLayout(self.centralwidget)
         self.centralVL.setObjectName("centralVL")
         self.centralVL.setSpacing(0)
-        self.centralVL.setContentsMargins(8, 0, 8, 8)
+        self.centralVL.setContentsMargins(8, 0, 0, 8)
 
         # Frames for layouts
         # header_frame, buttons_frame
@@ -74,7 +97,7 @@ class Ui_MainWindow(object):
         self.headerLayout = QtWidgets.QHBoxLayout()
         self.headerLayout.setObjectName("headerLayout")
         self.headerLayout.setSpacing(6)
-        self.headerLayout.setContentsMargins(4, 8, 4, 8)
+        self.headerLayout.setContentsMargins(4, 0, 0, 8)
         # ICON label
         self.icon_label = QtWidgets.QLabel(self.header_frame)
         self.icon_label.setStyleSheet(style_button)
@@ -89,8 +112,8 @@ class Ui_MainWindow(object):
         # SETTINGS button
         self.settings_btn = QtWidgets.QPushButton(self.header_frame)
         self.settings_btn.setObjectName("settingsButton")
-        self.settings_btn.setCheckable(True)
-        self.settings_btn.setFixedSize(132, 30)
+        self.settings_btn.setFixedSize(40, 30)
+        self.settings_btn.setIconSize(QtCore.QSize(18, 18))
 
         spacer = QtWidgets.QSpacerItem(0, 0, QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Minimum)
         # CLOSE WINDOW button
@@ -130,17 +153,17 @@ class Ui_MainWindow(object):
 
         self.headerLayout.setAlignment(self.file_btn, QtCore.Qt.AlignLeft)
         # self.headerLayout.setAlignment(self.settings_btn, QtCore.Qt.AlignLeft)
-        self.headerLayout.setAlignment(self.minimize_btn, QtCore.Qt.AlignRight)
-        self.headerLayout.setAlignment(self.maxmize_btn, QtCore.Qt.AlignRight)
-        self.headerLayout.setAlignment(self.close_btn, QtCore.Qt.AlignRight)
         # adding widgets to layout
         self.headerLayout.addWidget(self.icon_label)
         self.headerLayout.addWidget(self.file_btn)
-        self.headerLayout.addWidget(self.settings_btn)
         self.headerLayout.addItem(spacer)
-        self.headerLayout.addWidget(self.minimize_btn)
-        self.headerLayout.addWidget(self.maxmize_btn)
-        self.headerLayout.addWidget(self.close_btn)
+        self.headerLayout.addWidget(self.settings_btn)
+        window_controls = QtWidgets.QHBoxLayout()
+        window_controls.setContentsMargins(0, 0, 0, 0)
+        window_controls.setSpacing(0)
+        for button in (self.minimize_btn, self.maxmize_btn, self.close_btn):
+            window_controls.addWidget(button)
+        self.headerLayout.addLayout(window_controls)
 
         self.headerVL.addLayout(self.headerLayout)
         self.centralVL.addWidget(self.header_frame)
@@ -235,14 +258,25 @@ class Ui_MainWindow(object):
         self.taskList_btn.setToolTip("Task List")
         self.editButtonsHL.addWidget(self.taskList_btn)
 
-        for button in (self.heading_btn, self.bold_btn, self.italic_btn, self.quote_btn,
+        self.code_btn = QtWidgets.QPushButton(self.buttons_frame)
+        self.code_btn.setObjectName(mark_btn_id)
+        self.code_btn.setStyleSheet(style_button2)
+        self.editButtonsHL.addWidget(self.code_btn)
+        for button in (self.code_btn, self.heading_btn, self.bold_btn, self.italic_btn, self.quote_btn,
                        self.link_btn, self.unList_btn, self.nList_btn, self.taskList_btn):
             button.setFixedSize(34, 34)
             button.setIconSize(QtCore.QSize(18, 18))
         self.editButtonsHL.addStretch()
         
         #========================================= adding input_frame to centralVL
-        self.centralVL.addWidget(self.buttons_frame)
+        content = QtWidgets.QVBoxLayout()
+        content.setContentsMargins(0, 0, 8, 0)
+        content.setSpacing(0)
+        self.centralVL.addLayout(content, 1)
+        content.addWidget(self.buttons_frame)
+        self.sync_scroll = QtWidgets.QCheckBox(self.centralwidget)
+        self.sync_scroll.setMinimumHeight(30)
+        content.addWidget(self.sync_scroll, 0, QtCore.Qt.AlignLeft)
 
         # ================= Spliter, InputArea(EditArea), tab_widget
         # editArea is for a tab on tab_widget, added on call of function new_file() defined in main.py
@@ -263,11 +297,14 @@ class Ui_MainWindow(object):
         font.setPointSize(16)
         self.splitter.addWidget(self.tab_widget)
         #========================================= adding splitter to centralVL
-        self.content_stack = QtWidgets.QStackedWidget(self.centralwidget)
-        self.settings_page = SettingsPage()
-        self.content_stack.addWidget(self.splitter)
-        self.content_stack.addWidget(self.settings_page)
-        self.centralVL.addWidget(self.content_stack)
+        content.addWidget(self.splitter)
+        self.settings_dialog = QtWidgets.QDialog(MainWindow)
+        self.settings_dialog.setWindowModality(QtCore.Qt.WindowModal)
+        self.settings_dialog.resize(740, 560)
+        dialog_layout = QtWidgets.QVBoxLayout(self.settings_dialog)
+        dialog_layout.setContentsMargins(0, 0, 0, 0)
+        self.settings_page = SettingsPage(self.settings_dialog)
+        dialog_layout.addWidget(self.settings_page)
         
         # self.previewArea = QWebEngineView()
         self.previewArea2 = QTextBrowser()
@@ -282,7 +319,6 @@ class Ui_MainWindow(object):
         #========================================= adding previewArea to splitter
         # self.splitter.addWidget(self.previewArea)
         self.splitter.addWidget(self.previewArea2)
-        self.centralwidget.installEventFilter(MainWindow)
         # self.previewArea.installEventFilter(MainWindow)
         MainWindow.setCentralWidget(self.centralwidget)
         MainWindow.content_widget = self.splitter
@@ -300,7 +336,11 @@ class Ui_MainWindow(object):
         _translate = QtCore.QCoreApplication.translate
         MainWindow.setWindowTitle(_translate("MainWindow", "DocViewer"))
         self.file_btn.setText(tr("File"))
-        self.settings_btn.setText(tr("Settings"))
+        self.settings_btn.setToolTip(tr("Settings"))
+        self.settings_btn.setAccessibleName(tr("Settings"))
+        self.settings_dialog.setWindowTitle(tr("Settings"))
+        self.sync_scroll.setText(tr("Synchronize editor and preview scrolling"))
+        self.code_btn.setAccessibleName(tr("Code block"))
         self.fontSize_sp.setToolTip(tr("Font size"))
         self.fontStyle_cb.setToolTip(tr("Font family"))
         for button, text in (
@@ -308,7 +348,7 @@ class Ui_MainWindow(object):
             (self.italic_btn, "Italic"), (self.quote_btn, "Quote"),
             (self.link_btn, "Link"), (self.unList_btn, "Unordered list"),
             (self.nList_btn, "Numbered list"), (self.taskList_btn, "Task list"),
-            (self.close_btn, "Close"), (self.minimize_btn, "Minimize"),
+            (self.code_btn, "Code block"), (self.close_btn, "Close"), (self.minimize_btn, "Minimize"),
             (self.maxmize_btn, "Maximize or restore"),
         ):
             button.setToolTip(tr(text))

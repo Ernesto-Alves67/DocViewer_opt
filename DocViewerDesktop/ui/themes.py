@@ -57,6 +57,9 @@ QSplitter::handle:hover { background: #c7a6d5; }
 """
 
 SETTINGS_STYLE = """
+QWidget#tabCloseSlot, QToolButton#tabClose { background: transparent; border: none; padding: 0; }
+QToolButton#tabClose { qproperty-icon: url("docviewericons:tab-close.svg"); }
+QToolButton#tabClose:hover { background: #444444; border-radius: 4px; }
 QLabel#settingsTitle { font-size: 22px; font-weight: bold; border: none; }
 QLabel#settingsSubtitle { border: none; }
 QWidget#settingsPage QLabel { border: none; background: transparent; }
@@ -64,6 +67,20 @@ QWidget#settingsPage QComboBox { padding: 4px 28px 4px 8px; }
 QPushButton#settingsButton { padding: 0 10px; border-radius: 4px; }
 QPushButton#settingsButton:checked { background: #252b33; border: 1px solid #3399ff; }
 QPushButton#backToEditor { border: 1px solid #666666; border-radius: 4px; padding: 0 12px; }
+QLineEdit#settingsSearch { padding: 0 10px; }
+QListWidget#settingsNavigation { background: transparent; border: none; outline: none; }
+QListWidget#settingsNavigation::item { padding: 10px 8px; margin-bottom: 4px; border: 1px solid transparent; border-radius: 4px; }
+QListWidget#settingsNavigation::item:selected { background: #252b33; color: #ffffff; border-color: #3399ff; }
+QListWidget#settingsNavigation::item:hover { background: #333333; }
+QStackedWidget#settingsSections, QScrollArea#settingsSectionScroll { border: none; background: transparent; }
+QScrollArea#settingsSectionScroll > QWidget > QWidget, QWidget#settingsSectionBody, QWidget#shortcutRow { background: transparent; }
+QKeySequenceEdit { border: none; background: transparent; }
+QKeySequenceEdit QLineEdit { padding: 6px 8px; }
+QLabel#shortcutDefault { font-size: 11px; }
+QLabel#shortcutError { color: #ffb4b4; }
+QPushButton#restoreAllShortcuts { border: 1px solid #666666; border-radius: 4px; padding: 0 8px; }
+QPushButton#restoreShortcut { border: 1px solid #666666; border-radius: 4px; padding: 0 8px; }
+QWidget#settingsPage QPushButton:disabled { background: #1c1c1c; color: #888888; border: 1px solid #444444; }
 """
 
 
@@ -150,6 +167,9 @@ QTabBar::tab:selected {{
 }}
 QTabBar::close-button {{ image: url("docviewericons:tab-close{suffix}.svg"); }}
 QTabBar::close-button:hover {{ background-color: {c['hover']}; }}
+QWidget#tabCloseSlot, QToolButton#tabClose {{ background: transparent; border: none; padding: 0; }}
+QToolButton#tabClose {{ qproperty-icon: url("docviewericons:tab-close{suffix}.svg"); }}
+QToolButton#tabClose:hover {{ background: {c['hover']}; }}
 QSplitter::handle {{ background: {c['border']}; border-color: {c['border']}; }}
 QSplitter::handle:hover {{ background: {c['accent']}; }}
 QScrollBar:vertical, QScrollBar:horizontal {{ background: {c['background']}; border-color: {c['border']}; }}
@@ -162,6 +182,12 @@ QCheckBox::indicator:checked, QCheckBox::indicator:indeterminate,
 QAbstractItemView::indicator:checked, QAbstractItemView::indicator:indeterminate {{
     background: {c['accent']}; border-color: {c['accent']};
 }}
+QListWidget#settingsNavigation::item:selected {{ background: {c['selection']}; color: {c['selected_text']}; border-color: {c['accent']}; }}
+QListWidget#settingsNavigation::item:hover {{ background: {c['hover']}; }}
+QPushButton#restoreAllShortcuts, QPushButton#restoreShortcut {{ border-color: {c['border']}; }}
+QWidget#settingsPage QPushButton:disabled {{ background: {c['surface']}; color: {c['muted']}; border-color: {c['border']}; }}
+QLabel#shortcutDefault {{ color: {c['muted']}; }}
+QLabel#shortcutError {{ color: {'#a12632' if self.theme_id in ('neutral_light', 'legacy') else '#ffb4b4'}; }}
 """
         if self.theme_id == "legacy":
             stylesheet += LEGACY_STYLE
@@ -184,6 +210,7 @@ QAbstractItemView::indicator:checked, QAbstractItemView::indicator:indeterminate
                 self._style_widget(widget)
         color = PALETTES[self.theme_id]["text"]
         for name, filename in (
+            ("settings_btn", "settings.svg"), ("code_btn", "code-block.svg"),
             ("close_btn", "close-new.svg"), ("minimize_btn", "mini-new.svg"),
             ("maxmize_btn", "maxi-new.svg"), ("heading_btn", "bx-heading.svg"),
             ("bold_btn", "bold.svg"), ("italic_btn", "bx-italic.svg"),
@@ -195,9 +222,7 @@ QAbstractItemView::indicator:checked, QAbstractItemView::indicator:indeterminate
             getattr(window.ui, name).setIcon(QIcon(icon))
 
     def preview_html(self, html):
-        if self.theme_id == "high_contrast":
-            return html
-        c = LEGACY_PREVIEW if self.theme_id == "legacy" else PALETTES[self.theme_id]
+        c = LEGACY_PREVIEW if self.theme_id in ("high_contrast", "legacy") else PALETTES[self.theme_id]
         head, opening, remainder = html.partition("<style>")
         css, closing, body = remainder.partition("</style>")
         if not opening or not closing:
@@ -220,10 +245,13 @@ QAbstractItemView::indicator:checked, QAbstractItemView::indicator:indeterminate
                 ("#f8f8f2", c["text"]), ("#e6db74", "#6e6331"),
             ):
                 css = css.replace(original, replacement)
-        if self.theme_id == "legacy":
-            # O parser do QTextBrowser deve receber as regras de link primeiro.
-            css = f"""
-a {{ color: {c['link']}; text-decoration: underline; }}
-a:visited {{ color: {c['visited']}; text-decoration: underline; }}
-""" + css
+        else:
+            css = css.replace("#75715e", "#b6bfca").replace("#f92672", "#ff87b2")
+        link, visited = {
+            "high_contrast": ("#8dd6ff", "#e2bcff"),
+            "neutral_light": ("#134e82", "#643e80"),
+            "neutral_dark": ("#9ccfff", "#dfbaff"),
+            "legacy": (LEGACY_PREVIEW["link"], LEGACY_PREVIEW["visited"]),
+        }[self.theme_id]
+        css = f"a {{ color: {link}; text-decoration: underline; }}\na:visited {{ color: {visited}; }}\n" + css
         return head + opening + css + closing + body

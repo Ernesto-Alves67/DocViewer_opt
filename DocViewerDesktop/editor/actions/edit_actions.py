@@ -1,8 +1,11 @@
+import os
+import re
+
 import markdown
 from PySide6 import QtGui, QtCore
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QTextCursor
-from PySide6.QtWidgets import QMenu
+from PySide6.QtWidgets import QMenu, QMessageBox
 from config.translations import tr
 
 
@@ -26,6 +29,7 @@ class EditActionsMixin:
         self.ui.unList_btn.clicked.connect(self.addUnList)
         self.ui.nList_btn.clicked.connect(self.addNList)
         self.ui.taskList_btn.clicked.connect(self.addTaskList)
+        self.ui.code_btn.clicked.connect(self.add_code_block)
         self.ui.fontStyle_cb.currentIndexChanged.connect(self.update_font_style)
         self.ui.fontSize_sp.valueChanged.connect(self.update_font_size)
         # self.ui.menu.aboutToHide.connect(self.menu_closed)
@@ -37,30 +41,44 @@ class EditActionsMixin:
         self.new_file()
 
     def create_file_menu(self):
-        menu = QMenu()
+        menu = QMenu(self)
         new_file_act = QAction(tr("New file"), self)
-        new_file_act.setShortcut("Ctrl+N")
         new_file_act.triggered.connect(self.new_file)
         menu.addAction(new_file_act)
 
         open_file_act = QAction(tr("Open file"), self)
-        open_file_act.setShortcut("Ctrl+O")
         open_file_act.triggered.connect(self.showDialogAndOpenFile)
         menu.addAction(open_file_act)
 
         save_file_act = QAction(tr("Save file"), self)
-        save_file_act.setShortcut("Ctrl+S")
         save_file_act.triggered.connect(self.saveFile)
         menu.addAction(save_file_act)
+        self.file_shortcut_actions = {
+            "new_file": new_file_act, "open_file": open_file_act, "save_file": save_file_act,
+        }
 
-        # menu.setFixedWidth(180)
+        self.recent_separator = menu.addSeparator()
+        self.recent_menu = menu.addMenu(tr("Recent files"))
+        menu.aboutToShow.connect(self.populate_recent_files)
         return menu
 
-    def create_settings_menu(self):
-        pass
+    def populate_recent_files(self):
+        self.recent_menu.clear()
+        paths = self.preferences.recent_files()
+        self.recent_separator.setVisible(bool(paths))
+        self.recent_menu.menuAction().setVisible(bool(paths))
+        for path in paths:
+            action = self.recent_menu.addAction(path.replace("&", "&&"))
+            action.triggered.connect(lambda checked=False, path=path: self.open_recent_file(path))
+
+    def open_recent_file(self, path):
+        try:
+            with open(path, encoding="utf-8") as file:
+                self.open_file(file, os.path.basename(path), path)
+        except (OSError, UnicodeError):
+            QMessageBox.warning(self, tr("Open file"), tr("Could not open {path}.", path=path))
 
     def show_menu(self):
-        self.show_editor()
         self.ui.menu.exec(self.ui.file_btn.mapToGlobal(self.ui.file_btn.rect().bottomLeft()))
         # if not self.has_open_menu:
         #     self.has_open_menu = True
@@ -78,9 +96,13 @@ class EditActionsMixin:
 
     def onTabChange(self, index):
         self.ui.editArea = self.getCurrentTextEdit(index)
+        self.ui.buttons_frame.setEnabled(self.ui.editArea is not None)
+        if hasattr(self, "shortcut_manager"):
+            self.shortcut_manager.update_editor_actions()
         if self.ui.editArea is not None:
             self.updateAfterTabChange(self.ui.editArea)
-            self.ui.editArea.installEventFilter(self)
+        else:
+            self.ui.previewArea2.clear()
         print(f"Aba mudada: {index}")
 
     def onTabRightClick(self, position):
@@ -147,9 +169,11 @@ class EditActionsMixin:
     
     def getMarkdownText(self, input_text):
         mkd_text = markdown.markdown(input_text, extensions=['extra', 'tables','fenced_code', 'codehilite'])
-        mkd_text = mkd_text.replace('[ ]', '<input type="checkbox" disabled>')       # Necessário!
-        mkd_text = mkd_text.replace('[x]', '<input type="checkbox" disabled checked>')  # Necessário!
-        return mkd_text
+        parts = re.split(r"(<pre\b.*?</pre>|<code\b.*?</code>)", mkd_text, flags=re.S)
+        for index in range(0, len(parts), 2):
+            parts[index] = parts[index].replace('[ ]', '<input type="checkbox" disabled>').replace(
+                '[x]', '<input type="checkbox" disabled checked>')
+        return "".join(parts)
     
     def updatePreview(self, text_edit):
         """Atualiza a visualização com base no conteúdo do QTextEdit fornecido"""
@@ -157,9 +181,7 @@ class EditActionsMixin:
         self.verifyChangesAndSetTabName()
         self.html_text_ = self.getMarkdownText(markdown_text)
         self.updateCompleteHtml()
-        self.ui.previewArea2.setHtml(self.complete_html)
-        ### TODO: Permitir ativar e desativar esta funcionalidade
-        ##self.ui.previewArea.loadFinished.connect(self.scroll_to_bottom)
+        self.render_preview(text_edit)
 
     def updateCompleteHtml(self):
         """Atualiza e redefine o conteúdo de complete_html"""
@@ -350,6 +372,52 @@ class EditActionsMixin:
 
     def addBold(self):
         self._wrap_markdown_selection("**")
+
+    def _line_cursor(self):
+        cursor = self.ui.editArea.textCursor()
+        doc = cursor.document()
+        start, end = cursor.selectionStart(), cursor.selectionEnd()
+        first = doc.findBlock(start)
+        # A selection ending at the start of the next line excludes that line.
+        last = doc.findBlock(max(start, end - 1))
+        cursor.setPosition(first.position())
+        cursor.setPosition(last.position() + last.length() - 1, QTextCursor.KeepAnchor)
+        return cursor
+
+    def duplicate_lines(self):
+        cursor = self._line_cursor()
+        lines = cursor.selectedText()
+        cursor.setPosition(cursor.selectionEnd())
+        cursor.insertText("\n" + lines)
+        self.ui.editArea.setTextCursor(cursor)
+
+    def delete_lines(self):
+        cursor = self._line_cursor()
+        start, end = cursor.selectionStart(), cursor.selectionEnd()
+        if end < cursor.document().characterCount() - 1:
+            cursor.setPosition(end + 1, QTextCursor.KeepAnchor)
+        elif start:
+            cursor.setPosition(start - 1)
+            cursor.setPosition(end, QTextCursor.KeepAnchor)
+        cursor.removeSelectedText()
+        self.ui.editArea.setTextCursor(cursor)
+
+    def add_code_block(self):
+        editor = self.ui.editArea
+        cursor = editor.textCursor()
+        start, end = cursor.selectionStart(), cursor.selectionEnd()
+        selected = cursor.selectedText().replace("\u2029", "\n")
+        doc = editor.document()
+        before = "\n" if start > doc.findBlock(start).position() else ""
+        after = "\n" if end < doc.findBlock(end).position() + doc.findBlock(end).length() - 1 else ""
+        longest = max((len(run) for run in re.findall(r"`+", selected)), default=0)
+        fence = "`" * max(3, longest + 1)
+        closing = "" if selected.endswith("\n") else "\n"
+        cursor.insertText(f"{before}{fence}\n{selected}{closing}{fence}{after}")
+        if not selected:
+            cursor.setPosition(start + len(before) + len(fence) + 1)
+        editor.setTextCursor(cursor)
+        editor.setFocus()
 
     def addItalic(self):
         self._wrap_markdown_selection("_")

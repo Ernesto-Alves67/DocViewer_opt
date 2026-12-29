@@ -54,6 +54,7 @@ class EditorBehaviorTests(unittest.TestCase):
             style_editor=lambda editor: editor.setStyleSheet("editor-style")
         )
         self.editor.file_watcher = Mock()
+        self.editor.preferences = Mock()
         self.editor.file_watcher.files.return_value = []
         self.tab = Mock()
         self.text_edit = TextEdit()
@@ -64,6 +65,7 @@ class EditorBehaviorTests(unittest.TestCase):
         self.editor.ui = SimpleNamespace(
             tab_widget=self.tabs, open_files={self.tab: ["/docs/test.md", True, False]},
             editArea=self.text_edit, splitter=Mock(), previewArea2=Mock(), new_file_count=0,
+            sync_scroll=Mock(isChecked=Mock(return_value=False)),
         )
 
     def test_current_editor_missing_or_invalid(self):
@@ -280,14 +282,15 @@ class EditorBehaviorTests(unittest.TestCase):
                     metadata = ["Novo Arquivo (1)", False, True]
                 calls = effects.mock_calls
                 self.assertEqual([entry[0] for entry in calls],
-                                 (["connect", "content", "add", "select", "tooltip", "focus"]
+                                 (["content", "add", "select", "tooltip", "focus", "connect"]
                                   if existing else ["add", "select", "focus", "connect"]))
                 self.assertEqual(self.editor.ui.open_files[tab], metadata)
+                self.editor.ui.editArea = text_edit
                 text_edit.textChanged.connect.call_args.args[0]()
+                self.editor.updatePreview.assert_called_once_with(text_edit)
                 if existing:
-                    self.editor.updatePreview.assert_called_once_with(text_edit)
+                    self.editor.preferences.remember_file.assert_called_once_with(file.name)
                 else:
-                    self.editor.verifyChangesAndSetTabName.assert_called_once_with()
                     self.assertIs(self.editor.actual_text_edit, text_edit)
                 text_edit.setAcceptRichText.assert_called_once_with(False)
                 layout.addWidget.assert_called_once_with(text_edit)

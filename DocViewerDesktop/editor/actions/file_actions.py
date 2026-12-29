@@ -11,7 +11,6 @@ class FileActionsMixin:
 
     def new_file(self):
         new_tab = QWidget()
-        self.ui.tab_widget.setStyleSheet("border-left: none;border-right: none;")
         layout = QVBoxLayout()
         text_edit = QTextEdit()
         self.theme_manager.style_editor(text_edit)
@@ -26,7 +25,7 @@ class FileActionsMixin:
         tab_index = self.ui.tab_widget.addTab(new_tab, new_file_name)
         self.ui.tab_widget.setCurrentIndex(tab_index)
         text_edit.setFocus()
-        text_edit.textChanged.connect(self.verifyChangesAndSetTabName)
+        self.connect_document(text_edit)
 
         self.ui.open_files[new_tab] = [new_file_name, False, True]
         #self.checkIfAnyItemHidden()
@@ -41,9 +40,15 @@ class FileActionsMixin:
             file_name = f"{base_name} ({self.ui.new_file_count})"
         return file_name
 
+    def connect_document(self, editor):
+        editor.textChanged.connect(lambda: self.updatePreview(editor) if editor is self.ui.editArea else None)
+        editor.verticalScrollBar().valueChanged.connect(lambda: self.scroll_from_editor(editor))
+
     def close_tab(self, index):
         """Fecha a aba na posição fornecida, verificando se há alterações não salvas"""
         widget = self.ui.tab_widget.widget(index)
+        if widget is None:
+            return
 
         if self.check_unsaved_changes(index):
             return  # Se o usuário cancelar, não fecha a aba
@@ -54,6 +59,7 @@ class FileActionsMixin:
         # Remove o widget da lista de arquivos abertos
         if widget in self.ui.open_files:
             del self.ui.open_files[widget]
+        widget.deleteLater()
 
     def renameTab(self, tab_index, tab_widget):
         """Renomeia a aba especificada e o arquivo associado"""
@@ -210,6 +216,7 @@ class FileActionsMixin:
             self.ui.tab_widget.setTabText(tab_index, file_name)
             self.ui.tab_widget.setTabToolTip(tab_index, file_path)
             self.ui.open_files[current_tab] = [file_name, False, False]
+            self.preferences.remember_file(file_path)
         except Exception as e:
             print(f"Erro ao abrir o arquivo: {e}")
 
@@ -239,7 +246,6 @@ class FileActionsMixin:
         layout.addWidget(text_edit)
         layout.setContentsMargins(4, 4, 4, 4)
         new_tab.setLayout(layout)
-        text_edit.textChanged.connect(lambda: self.updatePreview(text_edit))
         text_edit.setPlainText(file_.read())
 
         # Adiciona uma nova aba com o editor de texto e o nome do arquivo como título da aba
@@ -251,6 +257,9 @@ class FileActionsMixin:
 
         # Armazena o caminho do arquivo no widget da aba como chave
         self.ui.open_files[new_tab] = [file_.name, False, False]
+        self.connect_document(text_edit)
+        if file_path:
+            self.preferences.remember_file(file_path)
         # self.checkIfAnyItemHidden()
 
     def open_initial_File(self, file_path_str=None):
